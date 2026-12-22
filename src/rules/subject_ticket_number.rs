@@ -8,6 +8,10 @@ use crate::utils::character_count_for_bytes_index;
 
 use crate::rules::CONTAINS_FIX_TICKET_OR_TICKET_REFERENCE;
 
+// Prefixes of standards, encodings and algorithms that are written with
+// the shape of a Jira ticket key, like `AB-123`, such as `UTF-8`.
+const TECHNICAL_TERM_PREFIXES: &[&str] = &["AES", "ISO", "SHA", "UTF"];
+
 pub struct SubjectTicketNumber {}
 
 impl SubjectTicketNumber {
@@ -33,6 +37,14 @@ impl RuleValidator<Commit> for SubjectTicketNumber {
             };
 
             if !is_standalone_ticket_reference(subject, capture.start()) {
+                continue;
+            }
+
+            let keyword_length = captures.name("keyword").map_or(0, |keyword| keyword.len());
+            if capture.as_str()[keyword_length..]
+                .split_once('-')
+                .is_some_and(|(prefix, _)| TECHNICAL_TERM_PREFIXES.contains(&prefix))
+            {
                 continue;
             }
 
@@ -146,6 +158,13 @@ mod tests {
             "Add utf-16le support",
             "Change abc-1234 config",
             "foo-bar-99 baz",
+            "Replace invalid UTF-8 in log messages",
+            "Fix UTF-8 handling",
+            "Convert UTF-16 to UTF-8",
+            "Decode ISO-8859-1 input",
+            "Format dates as ISO-8601",
+            "Hash files with SHA-256",
+            "Document ISO-27001 controls",
         ];
         for subject in subjects {
             assert_subject_as_valid(subject);
@@ -166,6 +185,7 @@ mod tests {
             "JIRA-1234",
             "JIRA-1234567890",
             "Fix JIRA-1234 lorem",
+            "Convert UTF-8 for JIRA-1234",
         ];
         for subject in ticket_only_subjects {
             assert_subject_as_invalid(subject);
